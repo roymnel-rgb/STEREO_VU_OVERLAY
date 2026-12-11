@@ -53,7 +53,8 @@ class StudioMeterSink : TeeAudioProcessor.AudioBufferSink {
                 if (++frames == blockSize) {
                     RackSignal.publish(
                         db(energyLeft / frames), db(energyRight / frames),
-                        db(peakLeft * peakLeft), db(peakRight * peakRight)
+                        db(peakLeft * peakLeft), db(peakRight * peakRight),
+                        frames * 1_000_000_000L / format.sampleRate
                     )
                     resetBlock()
                 }
