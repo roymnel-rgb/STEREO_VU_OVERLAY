@@ -34,7 +34,7 @@ final class RackPlaybackPolicy {
 
     private final BroadcastReceiver disconnect = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction()) && focused) {
+            if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction()) && (focused || resumeOnGain)) {
                 controls.pause();
             }
         }
