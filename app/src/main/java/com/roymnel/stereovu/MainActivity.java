@@ -10,6 +10,7 @@ import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.media.MediaPlayer;
 import android.media.MediaMetadataRetriever;
 import android.media.projection.MediaProjectionConfig;
@@ -40,7 +41,8 @@ public final class MainActivity extends Activity {
     private static final int PICK_FILES = 3;
     private static final int PICK_FOLDER = 4;
     private static final int AMBER = 0xffffcf87;
-    private static final int GREEN = 0xffade98b;
+    private static final int INK = 0xff222424;
+    private static final int SILVER = 0xffdeded9;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private RackQueues queues;
     private StereoDialView dials;
@@ -80,8 +82,7 @@ public final class MainActivity extends Activity {
     private void buildRack() {
         LinearLayout rack = new LinearLayout(this);
         rack.setOrientation(LinearLayout.VERTICAL);
-        rack.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xff30302e, 0xff121413}));
+        rack.setBackground(new BrushedFaceplate());
         rack.setOnApplyWindowInsetsListener((view, insets) -> {
             view.setPadding(dp(10) + insets.getSystemWindowInsetLeft(),
                     dp(4) + insets.getSystemWindowInsetTop(),
@@ -91,41 +92,59 @@ public final class MainActivity extends Activity {
         });
         setContentView(rack);
 
-        TextView title = text("STUDIO RACK", 16, AMBER);
-        title.setLetterSpacing(0.18f);
+        TextView title = text("Studio Rack", 22, INK);
+        title.setTypeface(Typeface.create("serif", Typeface.BOLD_ITALIC));
         rack.addView(title);
+
+        boolean landscape = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+        LinearLayout instruments = new LinearLayout(this);
+        instruments.setGravity(Gravity.CENTER_VERTICAL);
+        instruments.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        rack.addView(instruments, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout window = new LinearLayout(this);
+        window.setOrientation(LinearLayout.VERTICAL);
+        window.setGravity(Gravity.CENTER);
+        window.setPadding(dp(10), dp(4), dp(10), dp(4));
+        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xff303331, 0xff121514, 0xff21231f});
+        glass.setCornerRadius(dp(3));
+        glass.setStroke(dp(2), 0xff262929);
+        window.setBackground(glass);
+
+        queueReadout = text("", 12, SILVER);
+        queueReadout.setSingleLine();
+        queueReadout.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        window.addView(queueReadout, new LinearLayout.LayoutParams(-1, -2));
+        display = text("", 14, AMBER);
+        display.setSingleLine();
+        display.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        window.addView(display, new LinearLayout.LayoutParams(-1, dp(32)));
+
+        LinearLayout queueActions = new LinearLayout(this);
+        window.addView(queueActions, new LinearLayout.LayoutParams(-1, -2));
+        queueButton = addButton(queueActions, "Queues", this::showQueues);
+        addButton(queueActions, "Add files", this::chooseFiles);
+
         dials = new StereoDialView(this);
-        rack.addView(dials, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (landscape) {
+            LinearLayout.LayoutParams windowSize = new LinearLayout.LayoutParams(0, -1, 2);
+            windowSize.setMargins(dp(2), dp(10), dp(8), dp(10));
+            instruments.addView(window, windowSize);
+            instruments.addView(dials, new LinearLayout.LayoutParams(0, -1, 3));
+        } else {
+            instruments.addView(window, new LinearLayout.LayoutParams(-1, -2));
+            instruments.addView(dials, new LinearLayout.LayoutParams(-1, 0, 1));
+        }
 
         ScrollView controls = new ScrollView(this);
         rack.addView(controls, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         controls.addView(panel);
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        panel.addView(row);
         leds = new RackLedView(this);
-        row.addView(leds, new LinearLayout.LayoutParams(0, dp(54), 1));
-        LinearLayout queuePanel = new LinearLayout(this);
-        queuePanel.setOrientation(LinearLayout.VERTICAL);
-        queuePanel.setPadding(dp(6), 0, dp(6), 0);
-        queuePanel.setBackgroundColor(0xff111914);
-        row.addView(queuePanel, new LinearLayout.LayoutParams(0, dp(64), 1));
-        queueReadout = text("", 12, GREEN);
-        queueReadout.setMaxLines(1);
-        queueReadout.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        queuePanel.addView(queueReadout);
-        LinearLayout queueActions = new LinearLayout(this);
-        queuePanel.addView(queueActions);
-        queueButton = addButton(queueActions, "Queues", this::showQueues);
-        addButton(queueActions, "Add files", this::chooseFiles);
-
-        display = text("", 14, GREEN);
-        display.setBackgroundColor(0xff080f0a);
-        display.setMaxLines(1);
-        display.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        panel.addView(display, new LinearLayout.LayoutParams(-1, dp(30)));
+        panel.addView(leds, new LinearLayout.LayoutParams(-1, dp(42)));
 
         LinearLayout transport = new LinearLayout(this);
         panel.addView(transport);
@@ -134,7 +153,7 @@ public final class MainActivity extends Activity {
         addButton(transport, "Next", () -> stepTrack(1));
         subtunes = addButton(transport, "Subtunes", this::showSubtunes);
         capture = addButton(transport, "Meters", this::toggleCapture);
-        status = text("", 12, 0xffc2bfb5);
+        status = text("", 12, INK);
         status.setMaxLines(2);
         panel.addView(status);
     }
@@ -158,10 +177,18 @@ public final class MainActivity extends Activity {
         button.setPadding(dp(2), 0, dp(2), 0);
         button.setSingleLine();
         button.setTextSize(12);
-        button.setTextColor(AMBER);
-        button.setBackgroundTintList(ColorStateList.valueOf(0xff3a3b36));
+        button.setTextColor(new ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},
+                new int[]{}}, new int[]{0xff686a6b, INK}));
+        GradientDrawable metal = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xfff3f3ee, 0xffc2c3bf, 0xff9d9f9c, 0xff707372});
+        metal.setCornerRadius(dp(4));
+        metal.setStroke(dp(1), 0xff6d706d);
+        button.setBackgroundTintList(null);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44353535), metal, null));
         button.setOnClickListener(view -> action.run());
-        row.addView(button, new LinearLayout.LayoutParams(0, dp(48), 1));
+        LinearLayout.LayoutParams key = new LinearLayout.LayoutParams(0, dp(44), 1);
+        key.setMargins(dp(2), dp(3), dp(2), dp(3));
+        row.addView(button, key);
         return button;
     }
 
@@ -184,9 +211,11 @@ public final class MainActivity extends Activity {
         playButton.setText(isPlaying() ? "Pause" : "Play");
         subtunes.setEnabled(nativeDeck != null && nativeDeck.songs > 1);
         CaptureService.Reading reading = CaptureService.reading;
-        if (captureActive != reading.active()) dials.invalidate();
+        if (captureActive != reading.active()) {
+            dials.invalidate();
+            leds.invalidate();
+        }
         captureActive = reading.active();
-        leds.setLevels(reading.left(), reading.right());
         capture.setText(captureActive ? "Meters on" : "Meters off");
         status.setText(playbackError != null ? playbackError : captureNotice != null ? captureNotice
                 : reading.status());

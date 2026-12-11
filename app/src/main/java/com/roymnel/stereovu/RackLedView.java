@@ -7,25 +7,19 @@ import android.view.View;
 
 final class RackLedView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private double left = -90;
-    private double right = -90;
 
     RackLedView(Context context) {
         super(context);
         setContentDescription("Stereo signal levels");
     }
 
-    void setLevels(double left, double right) {
-        this.left = left;
-        this.right = right;
-        invalidate();
-    }
-
     @Override protected void onDraw(Canvas canvas) {
         paint.setColor(0xff0b100d);
         canvas.drawRoundRect(0, 0, getWidth(), getHeight(), 5, 5, paint);
-        drawChannel(canvas, "L", left, 0.31f);
-        drawChannel(canvas, "R", right, 0.69f);
+        CaptureService.Reading reading = CaptureService.reading;
+        drawChannel(canvas, "L", reading.peakLeft(), 0.31f);
+        drawChannel(canvas, "R", reading.peakRight(), 0.69f);
+        if (reading.active()) postInvalidateOnAnimation();
     }
 
     private void drawChannel(Canvas canvas, String name, double level, float row) {

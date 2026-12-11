@@ -15,3 +15,5 @@ This build is provided under GPL-2.0-or-later. The corresponding decoder sources
 - [libsidplayfp v2.15.0](https://github.com/libsidplayfp/libsidplayfp/tree/v2.15.0), including its pinned submodules.
 - [libxmp 4.6.3](https://github.com/libxmp/libxmp/tree/libxmp-4.6.3).
 - [Reference VU behavior](https://github.com/michael-hatz/VU-Meter/blob/main/app/src/main/java/net/schmalenstroer/vumeter/viz/AnalogVu.kt).
+
+The brushed-silver deck uses blue-lit analog RMS meters and a separate stereo peak display. The LEDs show the latest capture block on each display frame with no smoothing or peak hold.

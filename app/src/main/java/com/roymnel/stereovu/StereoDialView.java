@@ -25,9 +25,9 @@ final class StereoDialView extends View {
     private final RectF inset = new RectF(7, 7, 333, 217);
     private final RectF face = new RectF(15, 15, 325, 209);
     private final LinearGradient metal = new LinearGradient(0, 2, 0, 222,
-            new int[]{0xff6a6258, 0xff292724, 0xff4a4239}, null, Shader.TileMode.CLAMP);
+            new int[]{0xff797c7e, 0xff242526, 0xff777775}, null, Shader.TileMode.CLAMP);
     private final LinearGradient paper = new LinearGradient(0, 15, 0, 209,
-            new int[]{0xffffe8b8, 0xffeec589, 0xffc68a4c}, null, Shader.TileMode.CLAMP);
+            new int[]{0xffb8b7a9, 0xff989a8e, 0xff3b5369}, null, Shader.TileMode.CLAMP);
     private final LinearGradient glass = new LinearGradient(0, 15, 0, 116,
             0x26ffffff, 0x00ffffff, Shader.TileMode.CLAMP);
     private long previousFrame;
@@ -54,15 +54,14 @@ final class StereoDialView extends View {
         boolean leftMoving = left.advance(dt);
         boolean rightMoving = right.advance(dt);
 
-        boolean stack = getWidth() < getHeight() * 1.05f;
-        float width = stack ? 340 : 696;
-        float height = stack ? 464 : 224;
+        float width = 696;
+        float height = 224;
         float scale = Math.min(getWidth() / width, getHeight() / height);
         canvas.save();
         canvas.translate((getWidth() - width * scale) / 2, (getHeight() - height * scale) / 2);
         canvas.scale(scale, scale);
         drawDial(canvas, left.value, "LEFT");
-        canvas.translate(stack ? 0 : 356, stack ? 240 : 0);
+        canvas.translate(356, 0);
         drawDial(canvas, right.value, "RIGHT");
         canvas.restore();
 
@@ -71,17 +70,17 @@ final class StereoDialView extends View {
     }
 
     private void drawDial(Canvas canvas, float value, String channel) {
-        gradient(canvas, bezel, 17, metal);
+        gradient(canvas, bezel, 4, metal);
         fill(0xff161616);
-        canvas.drawRoundRect(inset, 14, 14, paint);
-        gradient(canvas, face, 8, paper);
+        canvas.drawRoundRect(inset, 3, 3, paint);
+        gradient(canvas, face, 2, paper);
         canvas.save();
         canvas.clipRect(face);
         float cx = 170;
         float cy = 184;
         for (int tick : TICKS) {
             double angle = angle(position(tick));
-            fill(tick >= 0 ? 0xff982d23 : 0xff352619);
+            fill(tick >= 0 ? 0xff8a261e : 0xff174a9a);
             paint.setStrokeWidth(tick == 0 ? 2.7f : 1.7f);
             canvas.drawLine(x(cx, 111, angle), y(cy, 111, angle),
                     x(cx, 122, angle), y(cy, 122, angle), paint);
@@ -92,8 +91,8 @@ final class StereoDialView extends View {
                     x(cx, 140, angle), y(cy, 140, angle) + 5, 13,
                     label >= 0 ? 0xff982d23 : 0xff352619, Typeface.MONOSPACE);
         }
-        text(canvas, "VU", cx, 128, 28, 0xff453322, Typeface.SERIF);
-        text(canvas, channel, cx, 149, 11, 0xff573c28, Typeface.MONOSPACE);
+        text(canvas, "VU", cx, 128, 28, 0xff163f83, Typeface.SERIF);
+        text(canvas, channel, cx, 149, 11, 0xffc3e5ff, Typeface.MONOSPACE);
 
         double angle = angle(value);
         float tipX = x(cx, 116, angle);
@@ -106,13 +105,13 @@ final class StereoDialView extends View {
         pointer.lineTo(cx + 3, cy + 6);
         pointer.lineTo(tipX, tipY);
         pointer.close();
-        fill(0xff402317);
+        fill(0xff17191b);
         canvas.drawPath(pointer, paint);
         paint.setStrokeWidth(1.1f);
         canvas.drawLine(cx, cy, tipX, tipY, paint);
-        fill(0xff44291b);
+        fill(0xff20262a);
         canvas.drawCircle(cx, cy, 7, paint);
-        fill(0xffba864c);
+        fill(0xffc4d0da);
         canvas.drawCircle(cx, cy, 3, paint);
         gradient(canvas, face, 8, glass);
         canvas.restore();

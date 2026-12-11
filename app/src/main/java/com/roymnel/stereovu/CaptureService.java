@@ -22,7 +22,7 @@ public final class CaptureService extends Service {
     private static final String STOP = "com.roymnel.stereovu.STOP";
     private static final int SAMPLE_RATE = 48000;
     private static final double FLOOR = -90;
-    record Reading(String status, double left, double right, boolean active) {}
+    record Reading(String status, double left, double right, double peakLeft, double peakRight, boolean active) {}
     static volatile Reading reading = idle("Ready to test Musicolet.");
     private final Handler main = new Handler(Looper.getMainLooper());
     private final MediaProjection.Callback projectionCallback = new MediaProjection.Callback() {
@@ -49,7 +49,7 @@ public final class CaptureService extends Service {
         }
         if (running) return START_NOT_STICKY;
         startForeground(1, notification());
-        reading = new Reading("Starting playback capture…", FLOOR, FLOOR, true);
+        reading = new Reading("Starting playback capture…", FLOOR, FLOOR, FLOOR, FLOOR, true);
         try {
             Intent consent = intent.getParcelableExtra("consent");
             int uid = intent.getIntExtra("uid", -1);
@@ -107,6 +107,8 @@ public final class CaptureService extends Service {
             short[] pcm = new short[1024];
             double leftEnergy = 0;
             double rightEnergy = 0;
+            double leftPeak = 0;
+            double rightPeak = 0;
             int frames = 0;
             boolean heardAudio = false;
             while (running) {
@@ -121,16 +123,21 @@ public final class CaptureService extends Service {
                     double right = pcm[index + 1] / 32768.0;
                     leftEnergy += left * left;
                     rightEnergy += right * right;
+                    leftPeak = Math.max(leftPeak, Math.abs(left));
+                    rightPeak = Math.max(rightPeak, Math.abs(right));
                     frames++;
                 }
                 if (frames >= 512) {
                     heardAudio |= leftEnergy > 0 || rightEnergy > 0;
                     String status = heardAudio ? "Internal audio detected during this session."
                             : "Waiting for internal audio. Play a local track.";
-                    Reading sample = new Reading(status, db(leftEnergy / frames), db(rightEnergy / frames), true);
+                    Reading sample = new Reading(status, db(leftEnergy / frames), db(rightEnergy / frames),
+                            db(leftPeak * leftPeak), db(rightPeak * rightPeak), true);
                     synchronized (readingLock) {
                         if (running) reading = sample;
                     }
+                    leftPeak = 0;
+                    rightPeak = 0;
                     frames = 0;
                     leftEnergy = 0;
                     rightEnergy = 0;
@@ -150,7 +157,7 @@ public final class CaptureService extends Service {
     }
 
     private static Reading idle(String status) {
-        return new Reading(status, FLOOR, FLOOR, false);
+        return new Reading(status, FLOOR, FLOOR, FLOOR, FLOOR, false);
     }
 
     private void finish(String status) {
