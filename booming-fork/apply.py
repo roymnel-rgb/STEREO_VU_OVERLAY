@@ -80,7 +80,9 @@ lyrics = java / "ui/screen/lyrics/LyricsFragment.kt"
 original = lyrics.read_text()
 view_start = original.index("        return ComposeView")
 view_end = original.index("\n    override fun onDestroyView()", view_start)
-lyrics.write_text(original[:view_start] + """        return com.mardous.booming.studiorack.RackPanel.create(requireContext()) {
+lyrics.write_text(original[:view_start] + """        return com.mardous.booming.studiorack.RackPanel.create(
+            requireContext(), requireActivity().findViewById<View>(R.id.mini_player_container)
+        ) {
             findNavController().popBackStack()
         }.also {
             materialSharedAxis(it)

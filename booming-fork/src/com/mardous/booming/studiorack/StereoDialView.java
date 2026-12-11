@@ -32,6 +32,7 @@ final class StereoDialView extends View {
             0x26ffffff, 0x00ffffff, Shader.TileMode.CLAMP);
     private static final float BANK_WIDTH = 696;
     private static final float BANK_HEIGHT = 224;
+    private static final float BANK_SCALE = 0.95f;
     private long previousFrame;
 
     static int instrumentWidth(int width, int height) {
@@ -39,7 +40,7 @@ final class StereoDialView extends View {
     }
 
     private static float scaleFor(int width, int height) {
-        return Math.min(width / BANK_WIDTH, height / BANK_HEIGHT);
+        return BANK_SCALE * Math.min(width / BANK_WIDTH, height / BANK_HEIGHT);
     }
 
     StereoDialView(Context context) {
