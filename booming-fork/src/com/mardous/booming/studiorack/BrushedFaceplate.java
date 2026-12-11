@@ -1,4 +1,4 @@
-package com.roymnel.stereovu;
+package com.mardous.booming.studiorack;
 
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;

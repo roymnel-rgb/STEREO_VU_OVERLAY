@@ -1,0 +1,41 @@
+name: Studio Rack Music
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: mardous/BoomingMusic
+          ref: 9d7ba64df20faadcf41e7e7b7cdc3d7da74cd6a7
+          path: booming
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - name: Apply Studio Rack changes
+        run: python3 booming-fork/apply.py booming
+      - name: Build app
+        working-directory: booming
+        env:
+          RELEASE_TYPE: CI
+        run: bash gradlew --no-daemon :app:assembleFdroidDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-rack-music
+          path: booming/app/build/outputs/apk/fdroid/debug/*.apk
+          if-no-files-found: error
+      - name: Archive corresponding source
+        run: tar --exclude=.git --exclude=.gradle --exclude=build -czf studio-rack-music-source.tar.gz -C booming .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-rack-music-source
+          path: studio-rack-music-source.tar.gz
+          if-no-files-found: error

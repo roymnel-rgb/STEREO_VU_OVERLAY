@@ -1,4 +1,4 @@
-package com.roymnel.stereovu;
+package com.mardous.booming.studiorack;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -16,10 +16,10 @@ final class RackLedView extends View {
     @Override protected void onDraw(Canvas canvas) {
         paint.setColor(0xff0b100d);
         canvas.drawRoundRect(0, 0, getWidth(), getHeight(), 5, 5, paint);
-        CaptureService.Reading reading = CaptureService.reading;
+        RackSignal.Reading reading = RackSignal.read();
         drawChannel(canvas, "L", reading.peakLeft(), 0.31f);
         drawChannel(canvas, "R", reading.peakRight(), 0.69f);
-        if (reading.active()) postInvalidateOnAnimation();
+        postInvalidateOnAnimation();
     }
 
     private void drawChannel(Canvas canvas, String name, double level, float row) {

@@ -1,4 +1,4 @@
-package com.roymnel.stereovu;
+package com.mardous.booming.studiorack;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -55,14 +55,14 @@ final class StereoDialView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        CaptureService.Reading reading = CaptureService.reading;
+        RackSignal.Reading reading = RackSignal.read();
         left.target = position(reading.left() - REFERENCE_DBFS);
         right.target = position(reading.right() - REFERENCE_DBFS);
         long now = System.nanoTime();
         float dt = previousFrame == 0 ? 0.016f : Math.min(0.05f, (now - previousFrame) / 1e9f);
         previousFrame = now;
-        boolean leftMoving = left.advance(dt);
-        boolean rightMoving = right.advance(dt);
+        left.advance(dt);
+        right.advance(dt);
 
         float width = BANK_WIDTH;
         float height = BANK_HEIGHT;
@@ -75,8 +75,7 @@ final class StereoDialView extends View {
         drawDial(canvas, right.value, "RIGHT");
         canvas.restore();
 
-        if (reading.active() || leftMoving || rightMoving) postInvalidateOnAnimation();
-        else previousFrame = 0;
+        postInvalidateOnAnimation();
     }
 
     private void drawDial(Canvas canvas, float value, String channel) {
