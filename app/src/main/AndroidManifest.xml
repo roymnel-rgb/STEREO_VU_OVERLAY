@@ -5,7 +5,7 @@
     <queries>
         <package android:name="in.krosbits.musicolet" />
     </queries>
-    <application android:label="Stereo VU Probe"
+    <application android:label="Stereo VU"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

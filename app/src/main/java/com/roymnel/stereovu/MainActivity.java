@@ -10,7 +10,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
 import android.widget.TextView;
 import java.util.Locale;
 
@@ -20,22 +23,23 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView status;
     private TextView levels;
-    private ProgressBar left;
-    private ProgressBar right;
-    private Button start;
-    private int musicoletUid;
+    private StereoDialView dials;
+    private Button capture;
+    private boolean captureActive;
     private String notice;
 
     private final Runnable refresh = new Runnable() {
         @Override
         public void run() {
             CaptureService.Reading reading = CaptureService.reading;
-            status.setText(notice == null ? reading.status() : notice);
-            levels.setText(String.format(Locale.US, "Left %.1f dBFS    Right %.1f dBFS",
+            String message = reading.status();
+            status.setText(notice != null ? notice :
+                    message.equals("Ready to test Musicolet.") ? "Ready for Musicolet" : message);
+            levels.setText(String.format(Locale.US, "L  %5.1f     R  %5.1f dBFS",
                     reading.left(), reading.right()));
-            left.setProgress((int) Math.max(0, reading.left() + 60));
-            right.setProgress((int) Math.max(0, reading.right() + 60));
-            start.setEnabled(!reading.active());
+            dials.setLevels(reading.left(), reading.right());
+            captureActive = reading.active();
+            capture.setText(captureActive ? "Stop capture" : "Start capture");
             handler.postDelayed(this, 100);
         }
     };
@@ -45,43 +49,70 @@ public final class MainActivity extends Activity {
         super.onCreate(savedState);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        int padding = (int) (32 * getResources().getDisplayMetrics().density);
-        content.setPadding(padding, padding * 2, padding, padding);
-        setContentView(content);
-        status = new TextView(this);
-        status.setTextSize(18);
-        content.addView(status);
-        levels = new TextView(this);
-        content.addView(levels);
-        left = addMeter(content);
-        right = addMeter(content);
-        start = new Button(this);
-        start.setText("Start Musicolet capture");
-        start.setOnClickListener(view -> startCapture());
-        content.addView(start);
-        Button stop = new Button(this);
-        stop.setText("Stop capture");
-        stop.setOnClickListener(view -> {
-            notice = null;
-            stopService(new Intent(this, CaptureService.class));
+        int inset = dp(18);
+        content.setPadding(inset, dp(12), inset, dp(12));
+        content.setGravity(Gravity.CENTER_HORIZONTAL);
+        content.setBackground(new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xff27231f, 0xff111110}));
+        content.setOnApplyWindowInsetsListener((view, insets) -> {
+            view.setPadding(inset + insets.getSystemWindowInsetLeft(),
+                    dp(12) + insets.getSystemWindowInsetTop(),
+                    inset + insets.getSystemWindowInsetRight(),
+                    dp(12) + insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
         });
-        content.addView(stop);
+        setContentView(content);
+
+        TextView title = line(content, 30, 0xffffe1ae, Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        title.setLetterSpacing(0.05f);
+        title.setText("Stereo VU");
+
+        dials = new StereoDialView(this);
+        content.addView(dials, new LinearLayout.LayoutParams(-1, 0, 1f));
+        status = line(content, 14, 0xffedd7b8, Typeface.DEFAULT);
+        levels = line(content, 13, 0xffcba576, Typeface.MONOSPACE);
+
+        capture = new Button(this);
+        capture.setText("Start capture");
+        capture.setAllCaps(false);
+        capture.setTextColor(0xff211911);
+        capture.setBackgroundTintList(ColorStateList.valueOf(0xffe9bd80));
+        capture.setOnClickListener(view -> {
+            if (captureActive) {
+                notice = null;
+                stopService(new Intent(this, CaptureService.class));
+            } else {
+                startCapture();
+            }
+        });
+        content.addView(capture, new LinearLayout.LayoutParams(dp(184), dp(52)));
     }
 
-    private ProgressBar addMeter(LinearLayout content) {
-        ProgressBar meter = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        meter.setMax(60);
-        content.addView(meter);
-        return meter;
+    private TextView line(LinearLayout content, int size, int color, Typeface font) {
+        TextView label = new TextView(this);
+        label.setGravity(Gravity.CENTER);
+        label.setTextSize(size);
+        label.setTextColor(color);
+        label.setTypeface(font);
+        content.addView(label, new LinearLayout.LayoutParams(-1, -2));
+        return label;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private int findMusicoletUid() {
+        try {
+            return getPackageManager().getApplicationInfo("in.krosbits.musicolet", 0).uid;
+        } catch (PackageManager.NameNotFoundException exception) {
+            notice = "Install Musicolet in this Android profile to use playback capture.";
+            return -1;
+        }
     }
 
     private void startCapture() {
-        try {
-            musicoletUid = getPackageManager().getApplicationInfo("in.krosbits.musicolet", 0).uid;
-        } catch (PackageManager.NameNotFoundException exception) {
-            notice = "Install Musicolet in the same Android profile to run this test.";
-            return;
-        }
+        if (findMusicoletUid() < 0) return;
         notice = null;
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, AUDIO_PERMISSION);
@@ -108,10 +139,8 @@ public final class MainActivity extends Activity {
             notice = "Playback capture was canceled.";
             return;
         }
-        if (musicoletUid == 0) {
-            notice = "Tap Start again to select Musicolet.";
-            return;
-        }
+        int musicoletUid = findMusicoletUid();
+        if (musicoletUid < 0) return;
         startForegroundService(new Intent(this, CaptureService.class)
                 .putExtra("consent", data).putExtra("uid", musicoletUid));
     }
