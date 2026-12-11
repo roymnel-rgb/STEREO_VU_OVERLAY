@@ -1,17 +1,17 @@
-# STEREO_VU_OVERLAY
+# Studio Rack
 
-Stereo VU Probe is the first Android build for the Musicolet overlay. It measures internal left/right playback from Musicolet on Android 10 or newer. Samples stay in memory, and the app never opens the microphone or records the screen.
+An Android 10+ offline deck for local files and an internal-audio visualizer for Musicolet.
 
-## Install and test
+- Use **Add files** to pick MP3, FLAC, WAV, Ogg, Opus, M4A, AAC, SID, MOD or XM files. Standard audio formats use Android's decoders. SID uses libsidplayfp and reSIDfp. MOD/XM use libxmp.
+- **Queues** creates and switches named queues. Each remembers its track, playback position and SID subtune. **Tracks** opens the active queue's list. Files are added through Android's picker.
+- Select **Subtunes** during multi-song SID playback. SID files usually need song-length metadata for automatic advance, so the deck leaves them playing until you skip or switch tracks. ROM-dependent RSID files can require proprietary C64 ROM data that is not bundled.
+- Opening the app requests permission to start internal audio metering. Android approves each new projection session. On Android 14+ the app requests the default display configuration. It measures Studio Rack and Musicolet audio, creates no video stream and never opens the microphone. Pause one player before starting the other if you want to meter only one.
+- GitHub Actions builds the debug APK for arm64 and x86-64. For a Linux build use JDK 17, Gradle 8.9, Android SDK 35, NDK 28.2.13676358, CMake, autoconf-archive and libtool. Run `bash tools/build-decoders.sh` with `ANDROID_NDK_HOME` set, then `gradle :app:assembleDebug`.
 
-1. Open GitHub Actions, select a successful **Debug APK** run for this branch, and download **stereo-vu-probe**. Unzip and install **app-debug.apk**. A local build uses JDK 17, Gradle 8.9 and Android SDK 35. Run `gradle :app:assembleDebug` in the repo root.
-2. Play a local MP3 in Musicolet. A known left/right stereo test track helps verify channel separation.
-3. Open **Stereo VU**, tap **Start capture**, and approve Android's prompts. If Android offers an app or screen choice, select the entire screen. The app uses the capture grant for audio only.
-4. Check for moving left/right needles. Pause Musicolet using its media controls and check that both needles return to rest. With Musicolet paused, play something in another app and check that the needles stay idle. The capture session continues while you switch apps. Android split screen is useful if available.
-5. Tap **Stop capture** in the app or its notification.
+## Decoder sources and license
 
-Silence can mean playback is paused, Musicolet is in a different Android profile, or the source does not permit third-party capture. The session message latches once any nonzero sample is detected. The analog dials are calibrated to 0 VU at −18 dBFS. The readout shows live RMS levels in dBFS.
+This build is provided under GPL-2.0-or-later. The corresponding decoder sources can be retrieved with the pinned upstream tags in the build script.
 
-## Analog behavior
-
-The scale and spring settings follow the RMS VU meter in [michael-hatz/VU-Meter](https://github.com/michael-hatz/VU-Meter). This app applies those settings to two independent stereo PCM channels. It uses a fixed −18 dBFS reference and solves the damped motion for the time elapsed between frames.
+- [libsidplayfp v2.15.0](https://github.com/libsidplayfp/libsidplayfp/tree/v2.15.0), including its pinned submodules.
+- [libxmp 4.6.3](https://github.com/libxmp/libxmp/tree/libxmp-4.6.3).
+- [Reference VU behavior](https://github.com/michael-hatz/VU-Meter/blob/main/app/src/main/java/net/schmalenstroer/vumeter/viz/AnalogVu.kt).

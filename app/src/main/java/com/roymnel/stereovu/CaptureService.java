@@ -58,8 +58,11 @@ public final class CaptureService extends Service {
                     .getMediaProjection(Activity.RESULT_OK, consent);
             if (projection == null) throw new IllegalStateException("Playback capture was not granted");
             projection.registerCallback(projectionCallback, main);
-            AudioPlaybackCaptureConfiguration configuration =
-                    new AudioPlaybackCaptureConfiguration.Builder(projection).addMatchingUid(uid).build();
+            AudioPlaybackCaptureConfiguration.Builder filter =
+                    new AudioPlaybackCaptureConfiguration.Builder(projection).addMatchingUid(uid);
+            int musicolet = intent.getIntExtra("musicolet", -1);
+            if (musicolet >= 0 && musicolet != uid) filter.addMatchingUid(musicolet);
+            AudioPlaybackCaptureConfiguration configuration = filter.build();
             running = true;
             new Thread(() -> measure(configuration), "Stereo PCM capture").start();
         } catch (RuntimeException exception) {
@@ -77,7 +80,7 @@ public final class CaptureService extends Service {
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_media_play)
                 .setContentTitle("Stereo VU Probe")
-                .setContentText("Measuring Musicolet playback")
+                .setContentText("Measuring internal playback")
                 .setContentIntent(open)
                 .addAction(new Notification.Action.Builder(null, "Stop", stop).build())
                 .setOngoing(true)
@@ -122,8 +125,8 @@ public final class CaptureService extends Service {
                 }
                 if (frames >= 512) {
                     heardAudio |= leftEnergy > 0 || rightEnergy > 0;
-                    String status = heardAudio ? "Musicolet audio detected during this session."
-                            : "Waiting for Musicolet audio. Play a local track.";
+                    String status = heardAudio ? "Internal audio detected during this session."
+                            : "Waiting for internal audio. Play a local track.";
                     Reading sample = new Reading(status, db(leftEnergy / frames), db(rightEnergy / frames), true);
                     synchronized (readingLock) {
                         if (running) reading = sample;
