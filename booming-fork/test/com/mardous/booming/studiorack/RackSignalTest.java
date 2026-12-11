@@ -2,10 +2,11 @@ package com.mardous.booming.studiorack;
 
 import static org.junit.Assert.assertEquals;
 import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 public class RackSignalTest {
-    @After public void reset() {
+    @Before @After public void reset() {
         RackSignal.setPlaying(false);
     }
 
