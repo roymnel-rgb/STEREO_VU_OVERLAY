@@ -26,7 +26,7 @@ jobs:
         working-directory: booming
         env:
           RELEASE_TYPE: CI
-        run: bash gradlew --no-daemon :app:assembleFdroidDebug
+        run: bash gradlew --no-daemon :app:testFdroidDebugUnitTest :app:assembleFdroidDebug
       - uses: actions/upload-artifact@v4
         with:
           name: studio-rack-music

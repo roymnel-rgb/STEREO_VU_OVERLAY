@@ -9,3 +9,5 @@ This branch builds a separate Android app from the original Studio Rack prototyp
 BoomingMusic source, assets and copyright notices belong to their respective authors and are distributed in this modified build under GPL-3.0-or-later where covered by the upstream GPL. The Studio Rack meter additions in this branch are provided under GPL-3.0-or-later. See [COPYING](COPYING) and the original upstream notices. The workflow publishes the patched source tree alongside the APK.
 
 To reproduce the source tree, check out the pinned upstream revision and run `python3 booming-fork/apply.py /path/to/BoomingMusic`. The workflow then runs `bash gradlew :app:assembleFdroidDebug` in that tree.
+
+PCM observation uses Media3’s read-only tee. Meter failures are isolated from playback and detailed playback exceptions are logged under `StudioRackPlayback`.
