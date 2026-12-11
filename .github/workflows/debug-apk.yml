@@ -17,7 +17,7 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-35 build-tools;35.0.0 ndk;28.2.13676358'
-      - run: sudo apt-get update && sudo apt-get install -y autoconf-archive libtool
+      - run: sudo apt-get update && sudo apt-get install -y autoconf-archive libtool xa65
       - run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash tools/build-decoders.sh
       - run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4

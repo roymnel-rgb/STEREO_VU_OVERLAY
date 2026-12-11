@@ -11,6 +11,7 @@ import android.database.Cursor;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
+import android.media.MediaMetadataRetriever;
 import android.media.projection.MediaProjectionConfig;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
@@ -19,6 +20,11 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.provider.DocumentsContract;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
@@ -32,6 +38,7 @@ public final class MainActivity extends Activity {
     private static final int AUDIO_PERMISSION = 1;
     private static final int PROJECTION_CONSENT = 2;
     private static final int PICK_FILES = 3;
+    private static final int PICK_FOLDER = 4;
     private static final int AMBER = 0xffffcf87;
     private static final int GREEN = 0xffade98b;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -41,6 +48,7 @@ public final class MainActivity extends Activity {
     private TextView display;
     private TextView status;
     private Button queueButton;
+    private TextView queueReadout;
     private Button playButton;
     private Button subtunes;
     private Button capture;
@@ -98,9 +106,20 @@ public final class MainActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         panel.addView(row);
         leds = new RackLedView(this);
-        row.addView(leds, new LinearLayout.LayoutParams(0, dp(46), 1));
-        queueButton = addButton(row, "Queues", this::showQueues);
-        addButton(row, "Add files", this::chooseFiles);
+        row.addView(leds, new LinearLayout.LayoutParams(0, dp(54), 1));
+        LinearLayout queuePanel = new LinearLayout(this);
+        queuePanel.setOrientation(LinearLayout.VERTICAL);
+        queuePanel.setPadding(dp(6), 0, dp(6), 0);
+        queuePanel.setBackgroundColor(0xff111914);
+        row.addView(queuePanel, new LinearLayout.LayoutParams(0, dp(64), 1));
+        queueReadout = text("", 12, GREEN);
+        queueReadout.setMaxLines(1);
+        queueReadout.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        queuePanel.addView(queueReadout);
+        LinearLayout queueActions = new LinearLayout(this);
+        queuePanel.addView(queueActions);
+        queueButton = addButton(queueActions, "Queues", this::showQueues);
+        addButton(queueActions, "Add files", this::chooseFiles);
 
         display = text("", 14, GREEN);
         display.setBackgroundColor(0xff080f0a);
@@ -159,6 +178,8 @@ public final class MainActivity extends Activity {
                 ? "  •  " + nativeDeck.song + "/" + nativeDeck.songs : "";
         display.setText(track == null ? "ADD LOCAL FILES" :
                 track.name() + "  •  " + track.format().toUpperCase(Locale.ROOT) + tune + "  " + time);
+        queueReadout.setText(queue.name + "  ·  " + (track == null ? "Empty" :
+                (queue.index + 1) + "/" + queue.tracks.size() + "  ·  " + time));
         queueButton.setText("Queues (" + queues.all.size() + ")");
         playButton.setText(isPlaying() ? "Pause" : "Play");
         subtunes.setEnabled(nativeDeck != null && nativeDeck.songs > 1);
@@ -168,7 +189,7 @@ public final class MainActivity extends Activity {
         leds.setLevels(reading.left(), reading.right());
         capture.setText(captureActive ? "Meters on" : "Meters off");
         status.setText(playbackError != null ? playbackError : captureNotice != null ? captureNotice
-                : queue.name + "  •  " + (captureActive ? "Internal audio" : "Meters off"));
+                : reading.status());
     }
 
     private static String timeLabel(int millis) {
@@ -189,13 +210,17 @@ public final class MainActivity extends Activity {
         }
         if (name == null) return;
         RackQueues.Track track = new RackQueues.Track(uri, name);
-        switch (track.format()) {
-            case "mp3", "flac", "wav", "ogg", "opus", "m4a", "aac", "sid", "mod", "xm" -> {
-                getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                if (!queues.current().tracks.contains(track)) queues.current().tracks.add(track);
-            }
-            default -> playbackError = "Unsupported file: " + name;
-        }
+        if (supported(track)) {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (!queues.current().tracks.contains(track)) queues.current().tracks.add(track);
+        } else playbackError = "Unsupported file: " + name;
+    }
+
+    private static boolean supported(RackQueues.Track track) {
+        return switch (track.format()) {
+            case "mp3", "flac", "wav", "ogg", "opus", "m4a", "aac", "sid", "mod", "xm" -> true;
+            default -> false;
+        };
     }
 
     private void showQueues() {
@@ -218,8 +243,104 @@ public final class MainActivity extends Activity {
                     } else showTracks();
                     updateScreen();
                 }).setNeutralButton("Tracks", (dialog, which) -> showTracks())
-                .setPositiveButton("New queue", (dialog, which) -> newQueue())
+                .setPositiveButton("New queue", (dialog, which) -> chooseQueueType())
                 .setNegativeButton("Close", null).show();
+    }
+
+    private void chooseQueueType() {
+        String[] choices = {"Named playlist", "From folder", "Group current tracks by album",
+                "Group current tracks by artist"};
+        new AlertDialog.Builder(this).setTitle("New queue")
+                .setItems(choices, (dialog, index) -> {
+                    switch (index) {
+                        case 0 -> newQueue();
+                        case 1 -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER);
+                        case 2 -> groupTracks(MediaMetadataRetriever.METADATA_KEY_ALBUM, "Album");
+                        case 3 -> groupTracks(MediaMetadataRetriever.METADATA_KEY_ARTIST, "Artist");
+                        default -> { }
+                    }
+                }).show();
+    }
+
+    private void groupTracks(int metadataKey, String category) {
+        List<RackQueues.Track> tracks = new ArrayList<>(queues.current().tracks);
+        if (tracks.isEmpty()) {
+            playbackError = "Add files to this queue first.";
+            return;
+        }
+        new Thread(() -> {
+            Map<String, List<RackQueues.Track>> groups = new LinkedHashMap<>();
+            for (RackQueues.Track track : tracks) {
+                try (MediaMetadataRetriever metadata = new MediaMetadataRetriever()) {
+                    metadata.setDataSource(this, track.uri());
+                    String value = metadata.extractMetadata(metadataKey);
+                    if (value != null && !value.trim().isEmpty()) {
+                        groups.computeIfAbsent(value, key -> new ArrayList<>()).add(track);
+                    }
+                } catch (IOException | RuntimeException ignored) {
+                    // Tracker and SID files need not contain Android-readable tags.
+                }
+            }
+            handler.post(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                for (Map.Entry<String, List<RackQueues.Track>> group : groups.entrySet()) {
+                    addGroupedQueue(category + " · " + group.getKey(), group.getValue());
+                }
+                queues.save();
+                playbackError = groups.isEmpty() ? "No " + category.toLowerCase(Locale.ROOT)
+                        + " tags found in this queue." : null;
+                if (!groups.isEmpty()) showQueues();
+            });
+        }, "Studio Rack tag reader").start();
+    }
+
+    private int addGroupedQueue(String title, List<RackQueues.Track> tracks) {
+        for (int i = 0; i < queues.all.size(); i++) {
+            RackQueues.Queue existing = queues.all.get(i);
+            if (existing.name.equals(title)) {
+                for (RackQueues.Track track : tracks) {
+                    if (!existing.tracks.contains(track)) existing.tracks.add(track);
+                }
+                return i;
+            }
+        }
+        RackQueues.Queue queue = new RackQueues.Queue(title);
+        queue.tracks.addAll(tracks);
+        queues.all.add(queue);
+        return queues.all.size() - 1;
+    }
+
+    private void importFolder(Uri tree) {
+        List<RackQueues.Track> tracks = new ArrayList<>();
+        String id = DocumentsContract.getTreeDocumentId(tree);
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id);
+        String[] columns = {DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE};
+        try {
+            getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try (Cursor cursor = getContentResolver().query(children, columns, null, null, null)) {
+                while (cursor != null && cursor.moveToNext()) {
+                    if (DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))) continue;
+                    RackQueues.Track track = new RackQueues.Track(
+                            DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0)),
+                            cursor.getString(1));
+                    if (supported(track)) tracks.add(track);
+                }
+            }
+        } catch (RuntimeException exception) {
+            playbackError = "Could not open the selected folder.";
+            return;
+        }
+        if (tracks.isEmpty()) {
+            playbackError = "No supported files found in the selected folder.";
+            return;
+        }
+        tracks.sort((first, second) -> first.name().compareToIgnoreCase(second.name()));
+        String title = id.substring(Math.max(id.lastIndexOf('/'), id.lastIndexOf(':')) + 1);
+        closePlayer();
+        queues.active = addGroupedQueue("Folder · " + (title.trim().isEmpty() ? "Local files" : title), tracks);
+        loadTrack();
     }
 
     private void newQueue() {
@@ -401,8 +522,13 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (result != RESULT_OK || data == null) return;
-        if (request == PICK_FILES) {
+        if (result != RESULT_OK || data == null) {
+            if (request == PROJECTION_CONSENT) captureNotice = "Meters are off. Tap Meters to enable.";
+            return;
+        }
+        if (request == PICK_FOLDER && data.getData() != null) {
+            importFolder(data.getData());
+        } else if (request == PICK_FILES) {
             playbackError = null;
             try {
                 if (data.getClipData() != null) {

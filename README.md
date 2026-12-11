@@ -3,10 +3,10 @@
 An Android 10+ offline deck for local files and an internal-audio visualizer for Musicolet.
 
 - Use **Add files** to pick MP3, FLAC, WAV, Ogg, Opus, M4A, AAC, SID, MOD or XM files. Standard audio formats use Android's decoders. SID uses libsidplayfp and reSIDfp. MOD/XM use libxmp.
-- **Queues** creates and switches named queues. Each remembers its track, playback position and SID subtune. **Tracks** opens the active queue's list. Files are added through Android's picker.
+- **Queues** creates and switches named queues. Each remembers its track, playback position and SID subtune. **Tracks** opens the active queue's list. Use **New queue** to make a named playlist, import one folder, or group the current queue’s tagged tracks by album or artist. File and folder selection use Android’s picker.
 - Select **Subtunes** during multi-song SID playback. SID files usually need song-length metadata for automatic advance, so the deck leaves them playing until you skip or switch tracks. ROM-dependent RSID files can require proprietary C64 ROM data that is not bundled.
 - Opening the app requests permission to start internal audio metering. Android approves each new projection session. On Android 14+ the app requests the default display configuration. It measures Studio Rack and Musicolet audio, creates no video stream and never opens the microphone. Pause one player before starting the other if you want to meter only one.
-- GitHub Actions builds the debug APK for arm64 and x86-64. For a Linux build use JDK 17, Gradle 8.9, Android SDK 35, NDK 28.2.13676358, CMake, autoconf-archive and libtool. Run `bash tools/build-decoders.sh` with `ANDROID_NDK_HOME` set, then `gradle :app:assembleDebug`.
+- GitHub Actions builds the debug APK for arm64 and x86-64. For a Linux build use JDK 17, Gradle 8.9, Android SDK 35, NDK 28.2.13676358, CMake, autoconf-archive, libtool and xa65. Run `bash tools/build-decoders.sh` with `ANDROID_NDK_HOME` set, then `gradle :app:assembleDebug`.
 
 ## Decoder sources and license
 
