@@ -37,7 +37,7 @@ public final class MainActivity extends Activity {
                     message.equals("Ready to test Musicolet.") ? "Ready for Musicolet" : message);
             levels.setText(String.format(Locale.US, "L  %5.1f     R  %5.1f dBFS",
                     reading.left(), reading.right()));
-            dials.setLevels(reading.left(), reading.right());
+            if (captureActive != reading.active()) dials.invalidate();
             captureActive = reading.active();
             capture.setText(captureActive ? "Stop capture" : "Start capture");
             handler.postDelayed(this, 100);

@@ -15,6 +15,8 @@ final class StereoDialView extends View {
     private static final int[] TICKS = {-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3};
     private static final int[] LABELS = {-20, -10, -5, 0, 3};
     private static final double REFERENCE_DBFS = -18;
+    private static final double MIN_AMPLITUDE = Math.pow(10, -20.0 / 20);
+    private static final double MAX_AMPLITUDE = Math.pow(10, 3.0 / 20);
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path pointer = new Path();
     private final Needle left = new Needle();
@@ -35,22 +37,19 @@ final class StereoDialView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
-    void setLevels(double leftDbfs, double rightDbfs) {
-        left.target = position(leftDbfs - REFERENCE_DBFS);
-        right.target = position(rightDbfs - REFERENCE_DBFS);
-        invalidate();
-    }
-
     private static float position(double vu) {
-        double limited = Math.max(-20, Math.min(3, vu));
-        return (float) (Math.log1p((limited + 20) / 5) / Math.log1p(23.0 / 5));
+        double amplitude = Math.pow(10, Math.max(-20, Math.min(6, vu)) / 20);
+        return (float) ((amplitude - MIN_AMPLITUDE) / (MAX_AMPLITUDE - MIN_AMPLITUDE));
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        CaptureService.Reading reading = CaptureService.reading;
+        left.target = position(reading.left() - REFERENCE_DBFS);
+        right.target = position(reading.right() - REFERENCE_DBFS);
         long now = System.nanoTime();
-        float dt = previousFrame == 0 ? 0.016f : Math.min(0.025f, (now - previousFrame) / 1e9f);
+        float dt = previousFrame == 0 ? 0.016f : Math.min(0.05f, (now - previousFrame) / 1e9f);
         previousFrame = now;
         boolean leftMoving = left.advance(dt);
         boolean rightMoving = right.advance(dt);
@@ -67,7 +66,7 @@ final class StereoDialView extends View {
         drawDial(canvas, right.value, "RIGHT");
         canvas.restore();
 
-        if (leftMoving || rightMoving) postInvalidateOnAnimation();
+        if (reading.active() || leftMoving || rightMoving) postInvalidateOnAnimation();
         else previousFrame = 0;
     }
 
@@ -159,15 +158,27 @@ final class StereoDialView extends View {
         private float velocity;
 
         boolean advance(float dt) {
-            if (Math.abs(target - value) < 0.001f && Math.abs(velocity) < 0.012f) {
-                value = target;
-                velocity = 0;
-                return false;
-            }
-            float omega = 13.5f;
-            velocity += (omega * omega * (target - value) - 2 * 0.82f * omega * velocity) * dt;
-            value = Math.max(0, Math.min(1, value + velocity * dt));
-            return true;
+            // Match the reference VU meter's spring frequency and damping.
+            // Solve the damped oscillator over the elapsed frame time.
+            double omega = 13;
+            double decay = 0.8 * omega;
+            double dampedOmega = Math.sqrt(omega * omega - decay * decay);
+            double offset = value - target;
+            double sine = Math.sin(dampedOmega * dt);
+            double cosine = Math.cos(dampedOmega * dt);
+            double envelope = Math.exp(-decay * dt);
+            double coefficient = (velocity + decay * offset) / dampedOmega;
+            double displacement = offset * cosine + coefficient * sine;
+            double nextPosition = target + envelope * displacement;
+            double nextVelocity = envelope * (dampedOmega * (coefficient * cosine - offset * sine)
+                    - decay * displacement);
+
+            value = (float) Math.max(-0.06, Math.min(1.08, nextPosition));
+            velocity = value <= -0.06f ? (float) Math.max(0, nextVelocity)
+                    : value >= 1.08f ? (float) Math.min(0, nextVelocity) : (float) nextVelocity;
+
+            return Math.abs(value - Math.min(target, 1.08f)) > 0.0005f
+                    || Math.abs(velocity) > 0.005f;
         }
     }
 }

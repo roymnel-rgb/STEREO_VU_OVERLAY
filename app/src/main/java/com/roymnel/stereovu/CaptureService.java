@@ -33,6 +33,7 @@ public final class CaptureService extends Service {
     };
     private MediaProjection projection;
     private volatile boolean running;
+    private final Object readingLock = new Object();
     private String endStatus = "Capture stopped.";
 
     @Override
@@ -100,7 +101,7 @@ public final class CaptureService extends Service {
                     .build();
             if (!running) return;
             recorder.startRecording();
-            short[] pcm = new short[9600];
+            short[] pcm = new short[1024];
             double leftEnergy = 0;
             double rightEnergy = 0;
             int frames = 0;
@@ -119,12 +120,14 @@ public final class CaptureService extends Service {
                     rightEnergy += right * right;
                     frames++;
                 }
-                if (frames >= SAMPLE_RATE / 10) {
+                if (frames >= 512) {
                     heardAudio |= leftEnergy > 0 || rightEnergy > 0;
                     String status = heardAudio ? "Musicolet audio detected during this session."
                             : "Waiting for Musicolet audio. Play a local track.";
                     Reading sample = new Reading(status, db(leftEnergy / frames), db(rightEnergy / frames), true);
-                    main.post(() -> { if (running) reading = sample; });
+                    synchronized (readingLock) {
+                        if (running) reading = sample;
+                    }
                     frames = 0;
                     leftEnergy = 0;
                     rightEnergy = 0;
@@ -154,12 +157,14 @@ public final class CaptureService extends Service {
 
     @Override
     public void onDestroy() {
-        running = false;
+        synchronized (readingLock) {
+            running = false;
+            reading = idle(endStatus);
+        }
         if (projection != null) {
             projection.unregisterCallback(projectionCallback);
             projection.stop();
         }
-        reading = idle(endStatus);
         super.onDestroy();
     }
 }
