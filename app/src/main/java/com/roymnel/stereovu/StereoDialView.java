@@ -30,7 +30,17 @@ final class StereoDialView extends View {
             new int[]{0xffb8b7a9, 0xff989a8e, 0xff3b5369}, null, Shader.TileMode.CLAMP);
     private final LinearGradient glass = new LinearGradient(0, 15, 0, 116,
             0x26ffffff, 0x00ffffff, Shader.TileMode.CLAMP);
+    private static final float BANK_WIDTH = 696;
+    private static final float BANK_HEIGHT = 224;
     private long previousFrame;
+
+    static int instrumentWidth(int width, int height) {
+        return Math.round(BANK_WIDTH * scaleFor(width, height));
+    }
+
+    private static float scaleFor(int width, int height) {
+        return Math.min(width / BANK_WIDTH, height / BANK_HEIGHT);
+    }
 
     StereoDialView(Context context) {
         super(context);
@@ -54,11 +64,11 @@ final class StereoDialView extends View {
         boolean leftMoving = left.advance(dt);
         boolean rightMoving = right.advance(dt);
 
-        float width = 696;
-        float height = 224;
-        float scale = Math.min(getWidth() / width, getHeight() / height);
+        float width = BANK_WIDTH;
+        float height = BANK_HEIGHT;
+        float scale = scaleFor(getWidth(), getHeight());
         canvas.save();
-        canvas.translate((getWidth() - width * scale) / 2, (getHeight() - height * scale) / 2);
+        canvas.translate((getWidth() - width * scale) / 2, getHeight() - height * scale);
         canvas.scale(scale, scale);
         drawDial(canvas, left.value, "LEFT");
         canvas.translate(356, 0);

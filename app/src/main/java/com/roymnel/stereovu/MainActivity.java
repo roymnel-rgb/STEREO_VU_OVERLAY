@@ -45,6 +45,8 @@ public final class MainActivity extends Activity {
     private static final int SILVER = 0xffdeded9;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private RackQueues queues;
+    private RackPlaybackPolicy playbackPolicy;
+    private boolean playRequested;
     private StereoDialView dials;
     private RackLedView leds;
     private TextView display;
@@ -73,6 +75,13 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         queues = new RackQueues(this);
+        playbackPolicy = new RackPlaybackPolicy(this, new RackPlaybackPolicy.Transport() {
+            @Override public void play() { resumePlayback(); }
+            @Override public void pause() { pausePlayback(); }
+            @Override public void interrupt() { suspendPlayback(); }
+            @Override public void previous() { stepTrack(-1); }
+            @Override public void next() { stepTrack(1); }
+        });
         buildRack();
         if (state == null && !CaptureService.reading.active()) {
             getWindow().getDecorView().post(this::requestCapture);
@@ -127,15 +136,29 @@ public final class MainActivity extends Activity {
         queueButton = addButton(queueActions, "Queues", this::showQueues);
         addButton(queueActions, "Add files", this::chooseFiles);
 
+        LinearLayout meterBank = new LinearLayout(this);
+        meterBank.setOrientation(LinearLayout.VERTICAL);
+        meterBank.setGravity(Gravity.CENTER_HORIZONTAL);
         dials = new StereoDialView(this);
+        meterBank.addView(dials, new LinearLayout.LayoutParams(-1, 0, 1));
+        leds = new RackLedView(this);
+        meterBank.addView(leds, new LinearLayout.LayoutParams(-1, dp(36)));
+        dials.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop,
+                oldRight, oldBottom) -> {
+            int width = StereoDialView.instrumentWidth(right - left, bottom - top);
+            if (width > 0 && leds.getLayoutParams().width != width) {
+                leds.getLayoutParams().width = width;
+                leds.requestLayout();
+            }
+        });
         if (landscape) {
             LinearLayout.LayoutParams windowSize = new LinearLayout.LayoutParams(0, -1, 2);
             windowSize.setMargins(dp(2), dp(10), dp(8), dp(10));
             instruments.addView(window, windowSize);
-            instruments.addView(dials, new LinearLayout.LayoutParams(0, -1, 3));
+            instruments.addView(meterBank, new LinearLayout.LayoutParams(0, -1, 3));
         } else {
             instruments.addView(window, new LinearLayout.LayoutParams(-1, -2));
-            instruments.addView(dials, new LinearLayout.LayoutParams(-1, 0, 1));
+            instruments.addView(meterBank, new LinearLayout.LayoutParams(-1, 0, 1));
         }
 
         ScrollView controls = new ScrollView(this);
@@ -143,8 +166,6 @@ public final class MainActivity extends Activity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         controls.addView(panel);
-        leds = new RackLedView(this);
-        panel.addView(leds, new LinearLayout.LayoutParams(-1, dp(42)));
 
         LinearLayout transport = new LinearLayout(this);
         panel.addView(transport);
@@ -208,7 +229,8 @@ public final class MainActivity extends Activity {
         queueReadout.setText(queue.name + "  ·  " + (track == null ? "Empty" :
                 (queue.index + 1) + "/" + queue.tracks.size() + "  ·  " + time));
         queueButton.setText("Queues (" + queues.all.size() + ")");
-        playButton.setText(isPlaying() ? "Pause" : "Play");
+        playButton.setText(playRequested ? "Pause" : "Play");
+        publishPlayback();
         subtunes.setEnabled(nativeDeck != null && nativeDeck.songs > 1);
         CaptureService.Reading reading = CaptureService.reading;
         if (captureActive != reading.active()) {
@@ -442,22 +464,65 @@ public final class MainActivity extends Activity {
     }
 
     private void togglePlayback() {
-        if (nativeDeck != null) nativeDeck.paused = !nativeDeck.paused;
-        else if (media != null && prepared) {
-            if (media.isPlaying()) media.pause();
-            else media.start();
-        } else if (media == null) {
-            if (queues.current().track() == null) chooseFiles();
-            else loadTrack();
-        }
+        if (playRequested) pausePlayback();
+        else if (queues.current().track() == null) chooseFiles();
+        else resumePlayback();
         updateScreen();
+    }
+
+    private boolean requestPlayback() {
+        if (!playbackPolicy.acquire()) {
+            playbackError = "Audio is busy. Try Play again.";
+            return false;
+        }
+        playbackError = null;
+        playRequested = true;
+        return true;
+    }
+
+    private void resumePlayback() {
+        if (playRequested || queues.current().track() == null) return;
+        if (media == null && nativeDeck == null) {
+            loadTrack();
+        } else if (requestPlayback()) {
+            if (nativeDeck != null) nativeDeck.paused = false;
+            if (media != null && prepared) media.start();
+        }
+        publishPlayback();
+    }
+
+    private void suspendPlayback() {
+        playRequested = false;
+        if (nativeDeck != null) nativeDeck.paused = true;
+        if (media != null && prepared && media.isPlaying()) media.pause();
+        snapshot();
+        queues.save();
+        publishPlayback();
+    }
+
+    private void pausePlayback() {
+        suspendPlayback();
+        playbackPolicy.abandon();
+    }
+
+    private void publishPlayback() {
+        RackQueues.Queue queue = queues.current();
+        RackQueues.Track track = queue.track();
+        playbackPolicy.publish(track == null ? null : track.name(), isPlaying(), queue.time,
+                queue.index > 0, queue.index + 1 < queue.tracks.size());
+    }
+
+    private void startPrepared(MediaPlayer player) {
+        if (player != media) return;
+        prepared = true;
+        if (playRequested) player.start();
+        publishPlayback();
     }
 
     private void loadTrack() {
         RackQueues.Queue queue = queues.current();
         RackQueues.Track track = queue.track();
-        if (track == null) return;
-        playbackError = null;
+        if (track == null || !requestPlayback()) return;
         queues.save();
         switch (track.format()) {
             case "sid", "mod", "xm" -> nativeDeck = new NativeDeck(this, track.uri(), track.format(),
@@ -471,11 +536,11 @@ public final class MainActivity extends Activity {
                 try {
                     media.setDataSource(this, track.uri());
                     media.setOnPreparedListener(player -> {
-                        prepared = true;
+                        if (player != media) return;
                         if (queue.time > 0 && queue.time < player.getDuration()) {
-                            player.setOnSeekCompleteListener(MediaPlayer::start);
+                            player.setOnSeekCompleteListener(this::startPrepared);
                             player.seekTo(queue.time, MediaPlayer.SEEK_CLOSEST);
-                        } else player.start();
+                        } else startPrepared(player);
                     });
                     media.setOnCompletionListener(player -> advance());
                     media.setOnErrorListener((player, what, extra) -> {
@@ -511,6 +576,8 @@ public final class MainActivity extends Activity {
 
     private void closePlayer() {
         snapshot();
+        playRequested = false;
+        playbackPolicy.abandon();
         if (nativeDeck != null) {
             nativeDeck.closed = true;
             nativeDeck = null;
@@ -603,6 +670,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         closePlayer();
+        playbackPolicy.release();
         super.onDestroy();
     }
 }
