@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Stereo VU Overlay
+Comment=Analogue needle / LED VU meter that follows your system audio
+Exec=stereo-vu-overlay
+Icon=audio-card
+Terminal=false
+Categories=AudioVideo;Audio;
