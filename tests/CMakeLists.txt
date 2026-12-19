@@ -1,0 +1,11 @@
+add_executable(test_core test_core.c)
+target_link_libraries(test_core PRIVATE vu_shared)
+add_test(NAME vu_ballistics COMMAND test_core)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(EGL egl)
+if(EGL_FOUND)
+  add_executable(render_cli render_cli.c)
+  target_include_directories(render_cli PRIVATE ${EGL_INCLUDE_DIRS})
+  target_link_libraries(render_cli PRIVATE vu_shared ${EGL_LIBRARIES})
+endif()
